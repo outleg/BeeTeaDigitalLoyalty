@@ -15,9 +15,10 @@ public class CustomerController : MonoBehaviour
     [Header("Stamp Card UI")]
     public TMP_Text welcomeText;
     public TMP_Text stampCountText;
-    public Image[] stampIcons; // Drag your 10 bubble tea cup UI Images here in order
-    public Color earnedColor = Color.white;
-    public Color emptyColor = new Color(1f, 1f, 1f, 0.25f); // Faded empty cup
+    public Image[] stampIcons; // Your 10 UI Image slots
+    public Sprite emptyStampSprite;  // Image shown when there is NO stamp
+    public Sprite earnedStampSprite; // Image shown when there IS a stamp
+
 
     private ListenerRegistration stampListener;
 
@@ -26,27 +27,23 @@ public class CustomerController : MonoBehaviour
         FirebaseUser user = FirebaseAuth.DefaultInstance.CurrentUser;
         if (user == null) return;
 
-        // 1. Boost screen brightness so cafe scanners read the QR effortlessly
         Screen.brightness = 1.0f;
-
-        // 2. Generate permanent QR code tied to the user's unique ID
         qrCodeDisplay.texture = GenerateQRTexture(user.UserId, 256, 256);
 
-        // 3. Listen for live stamp updates from Firestore
         DocumentReference docRef = FirebaseFirestore.DefaultInstance.Collection("users").Document(user.UserId);
         stampListener = docRef.Listen(snapshot =>
         {
             if (snapshot.Exists)
             {
                 string username = snapshot.GetValue<string>("username");
-                int stamps = snapshot.GetValue<int>("stamps");
+                int stamps = (int)snapshot.GetValue<long>("stamps");
 
-                welcomeText.text = $"Hello, {username}!";
-                stampCountText.text = $"{stamps} / {stampIcons.Length} Stamps";
-                UpdateStampVisuals(stamps);
+                welcomeText.text = $"Hello BeeTeaful, {username}!";
+                UpdateStampVisuals(stamps); // Now handles both the icons AND the text!
             }
         });
     }
+
 
     private void OnDisable()
     {
@@ -63,9 +60,24 @@ public class CustomerController : MonoBehaviour
     {
         for (int i = 0; i < stampIcons.Length; i++)
         {
-            stampIcons[i].color = (i < currentStamps) ? earnedColor : emptyColor;
+            // Swap the sprite based on whether this slot is earned or empty
+            stampIcons[i].sprite = (i < currentStamps) ? earnedStampSprite : emptyStampSprite;
+            stampIcons[i].color = Color.white; // Keep full color so your artwork isn't tinted gray
+        }
+
+        if (currentStamps >= stampIcons.Length)
+        {
+            stampCountText.text = "FREE DRINK READY! Show staff to redeem.";
+            stampCountText.color = Color.green;
+        }
+        else
+        {
+            stampCountText.text = $"{currentStamps} / {stampIcons.Length} Stamps";
+            stampCountText.color = Color.white;
         }
     }
+
+
 
     private Texture2D GenerateQRTexture(string text, int width, int height)
     {

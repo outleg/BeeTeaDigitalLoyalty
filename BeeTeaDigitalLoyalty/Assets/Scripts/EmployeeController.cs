@@ -25,7 +25,11 @@ public class EmployeeController : MonoBehaviour
     private float scanTimer = 0f;
 
     private string scannedCustomerId;
+    private string scannedCustomerName;
+    private int scannedCustomerStamps;
     private FirebaseFirestore db;
+
+    
 
     private void OnEnable()
     {
@@ -128,13 +132,19 @@ public class EmployeeController : MonoBehaviour
             }
 
             scannedCustomerId = customerId;
-            string username = task.Result.GetValue<string>("username");
-            int currentStamps = task.Result.GetValue<int>("stamps");
+            scannedCustomerName = task.Result.GetValue<string>("username");
+            scannedCustomerStamps = (int)task.Result.GetValue<long>("stamps");
 
-            customerInfoText.text = $"Customer: {username}\nCurrent Stamps: {currentStamps}";
+            RefreshPopupUI("Select an action:");
             scannerStatusText.text = "";
             actionPopupPanel.SetActive(true);
         });
+    }
+
+    private void RefreshPopupUI(string feedbackMessage)
+    {
+        string rewardAlert = (scannedCustomerStamps >= 10) ? "\n[FREE DRINK READY TO REDEEM!]" : "";
+        customerInfoText.text = $"Customer: {scannedCustomerName}\nCurrent Stamps: {scannedCustomerStamps}{rewardAlert}\n\n{feedbackMessage}";
     }
 
     // Hook to "+1 Stamp" (amount = 1) and "+2 Stamps" (amount = 2) buttons
@@ -142,22 +152,21 @@ public class EmployeeController : MonoBehaviour
     {
         if (string.IsNullOrEmpty(scannedCustomerId)) return;
 
-        actionPopupPanel.SetActive(false);
-        scannerStatusText.text = $"Adding +{amount} stamp(s)...";
+        RefreshPopupUI($"Adding +{amount} stamp(s)...");
 
         DocumentReference docRef = db.Collection("users").Document(scannedCustomerId);
-        // FieldValue.Increment safely adds stamps without race conditions
         docRef.UpdateAsync("stamps", FieldValue.Increment(amount)).ContinueWithOnMainThread(task =>
         {
             if (task.IsCompletedSuccessfully)
             {
-                scannerStatusText.text = $"Success! Added +{amount} stamp(s).";
+                scannedCustomerStamps += amount;
+                RefreshPopupUI($"Added +{amount} stamp(s)!");
             }
             else
             {
-                scannerStatusText.text = "Error updating stamps. Try again.";
+                RefreshPopupUI("Error updating stamps. Try again.");
             }
-            Invoke(nameof(ResetScanner), 1.5f);
+            // Notice: We do NOT call ResetScanner() here anymore!
         });
     }
 
@@ -166,28 +175,30 @@ public class EmployeeController : MonoBehaviour
     {
         if (string.IsNullOrEmpty(scannedCustomerId)) return;
 
-        actionPopupPanel.SetActive(false);
-        scannerStatusText.text = "Resetting stamps...";
+        RefreshPopupUI("Resetting stamps...");
 
         DocumentReference docRef = db.Collection("users").Document(scannedCustomerId);
         docRef.UpdateAsync("stamps", 0).ContinueWithOnMainThread(task =>
         {
             if (task.IsCompletedSuccessfully)
             {
-                scannerStatusText.text = "All stamps removed (Redeemed)!";
+                scannedCustomerStamps = 0;
+                RefreshPopupUI("All stamps removed (Redeemed)!");
             }
             else
             {
-                scannerStatusText.text = "Error resetting stamps. Try again.";
+                RefreshPopupUI("Error resetting stamps. Try again.");
             }
-            Invoke(nameof(ResetScanner), 1.5f);
+            // Notice: Popup stays open so staff can still add stamps after redeeming!
         });
     }
 
-    // Hook to "Cancel" button
+    // Hook to your "Done / Scan Next Customer" button
     public void ResetScanner()
     {
         scannedCustomerId = null;
+        scannedCustomerName = null;
+        scannedCustomerStamps = 0;
         actionPopupPanel.SetActive(false);
         scannerStatusText.text = "Ready! Scan customer QR code.";
         if (camTexture != null) camTexture.Play();
