@@ -39,6 +39,7 @@ public class EmployeeController : MonoBehaviour
         scannerStatusText.text = "Starting camera...";
 
         StartCoroutine(InitializeCameraRoutine());
+        Screen.brightness = 1.0f;
     }
 
     private void OnDisable()

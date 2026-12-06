@@ -36,6 +36,7 @@ public class AuthorizationManager : MonoBehaviour
     {
         ShowPanel(authPanel);
         statusText.text = "Connecting to server...";
+        Screen.brightness = 1.0f;
 
         // Initialize Firebase and check dependencies
         FirebaseApp.CheckAndFixDependenciesAsync().ContinueWithOnMainThread(task =>
