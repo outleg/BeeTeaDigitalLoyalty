@@ -69,7 +69,7 @@ public class AuthorizationManager : MonoBehaviour
 
         if (string.IsNullOrEmpty(username) || password.Length < 6)
         {
-            statusText.text = "Enter a username and a password (min 6 characters).";
+            statusText.text = "Please choose username and password that are minimum 6 characters each and try again.";
             return;
         }
 
