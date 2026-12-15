@@ -8,6 +8,7 @@ using ZXing;
 using Firebase.Firestore;
 using Firebase.Extensions;
 
+
 public class EmployeeController : MonoBehaviour
 {
     [Header("Camera Scanner UI")]
@@ -18,6 +19,8 @@ public class EmployeeController : MonoBehaviour
     [Header("Action Popup UI")]
     public GameObject actionPopupPanel;
     public TMP_Text customerInfoText;
+    public Button redeem50Button;
+    public Button redeem100Button;
 
     private WebCamTexture camTexture;
     private IBarcodeReader barcodeReader;
@@ -27,6 +30,7 @@ public class EmployeeController : MonoBehaviour
     private string scannedCustomerId;
     private string scannedCustomerName;
     private int scannedCustomerStamps;
+    public bool scanned50Redeemed;
     private FirebaseFirestore db;
 
     
@@ -135,6 +139,7 @@ public class EmployeeController : MonoBehaviour
             scannedCustomerId = customerId;
             scannedCustomerName = task.Result.GetValue<string>("username");
             scannedCustomerStamps = (int)task.Result.GetValue<long>("stamps");
+            scanned50Redeemed = task.Result.ContainsField("discount50Redeemed") && task.Result.GetValue<bool>("discount50Redeemed");
 
             RefreshPopupUI("Select an action:");
             scannerStatusText.text = "";
@@ -144,8 +149,17 @@ public class EmployeeController : MonoBehaviour
 
     private void RefreshPopupUI(string feedbackMessage)
     {
-        string rewardAlert = (scannedCustomerStamps >= 10) ? "\n[FREE DRINK READY TO REDEEM!]" : "";
-        customerInfoText.text = $"Customer: {scannedCustomerName}\nCurrent Stamps: {scannedCustomerStamps}{rewardAlert}\n\n{feedbackMessage}";
+        bool canRedeem50 = (scannedCustomerStamps >= 5) && !scanned50Redeemed;
+        bool canRedeem100 = (scannedCustomerStamps >= 10);
+
+        if (redeem50Button !=null) redeem50Button.interactable = canRedeem50;   
+        if (redeem100Button != null) redeem100Button.interactable = canRedeem100;
+
+        string alerts = "";
+        if (canRedeem100) alerts += "\n[100% discount available]";
+        else if (canRedeem50) alerts += "\n [50% discount available]";
+
+        customerInfoText.text = $"Customer: {scannedCustomerName}\nCurrent Stamps: {scannedCustomerStamps}{alerts}\n\n{feedbackMessage}";
     }
 
     // Hook to "+1 Stamp" (amount = 1) and "+2 Stamps" (amount = 2) buttons
@@ -171,26 +185,36 @@ public class EmployeeController : MonoBehaviour
         });
     }
 
-    // Hook to "Remove All Stamps" (Redeem) button
-    public void RemoveAllStamps()
+    
+    public void Redeem100dis()
     {
         if (string.IsNullOrEmpty(scannedCustomerId)) return;
 
-        RefreshPopupUI("Resetting stamps...");
+        RefreshPopupUI("Redemeeding all stamps");
 
         DocumentReference docRef = db.Collection("users").Document(scannedCustomerId);
-        docRef.UpdateAsync("stamps", 0).ContinueWithOnMainThread(task =>
+        Dictionary <string,object> updates = new Dictionary<string,object>
+        {
+            { "stamps",0},
+            { "discount50Redeemed", false}
+
+        };
+
+        
+        
+        docRef.UpdateAsync(updates).ContinueWithOnMainThread(task =>
         {
             if (task.IsCompletedSuccessfully)
             {
                 scannedCustomerStamps = 0;
+                scanned50Redeemed = false;
                 RefreshPopupUI("All stamps removed (Redeemed)!");
             }
             else
             {
                 RefreshPopupUI("Error resetting stamps. Try again.");
             }
-            // Notice: Popup stays open so staff can still add stamps after redeeming!
+            
         });
     }
 
@@ -214,5 +238,32 @@ public class EmployeeController : MonoBehaviour
             camTexture.Stop();
             camTexture = null;
         }
+    }
+
+
+    public void Redeem50dis()
+    {
+        if (string.IsNullOrEmpty(scannedCustomerId)) return;
+        RefreshPopupUI("Redeemeing 50 discount");
+
+        DocumentReference docRef = db.Collection("users").Document(scannedCustomerId);
+        docRef.UpdateAsync("discount50Redeemed", true).ContinueWithOnMainThread(task =>
+        {
+            if (task.IsCompletedSuccessfully)
+            {
+                scanned50Redeemed = true;
+                RefreshPopupUI("50% discount redeemed, stamps kept");
+
+
+            }
+            else
+            {
+
+                RefreshPopupUI("Eror redeeming");
+            }
+
+
+        });
+
     }
 }

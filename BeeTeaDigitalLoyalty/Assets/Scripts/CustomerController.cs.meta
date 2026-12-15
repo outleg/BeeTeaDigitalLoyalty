@@ -1,2 +1,18 @@
 fileFormatVersion: 2
 guid: b1fe9b0d8db8c61418da9ac4299d8824
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences:
+  - qrCodeDisplay: {instanceID: 0}
+  - welcomeText: {instanceID: 0}
+  - stampCountText: {instanceID: 0}
+  - emptyStampSprite: {fileID: 21300000, guid: 1278cfb7e339b04479e897dc1398e62a, type: 3}
+  - earnedStampSprite: {fileID: 21300000, guid: 287e2a8e7e0d7f14c98aeaf87e75d05a, type: 3}
+  - discount50: {instanceID: 0}
+  - discount100: {instanceID: 0}
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

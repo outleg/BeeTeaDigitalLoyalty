@@ -15,9 +15,15 @@ public class CustomerController : MonoBehaviour
     [Header("Stamp Card UI")]
     public TMP_Text welcomeText;
     public TMP_Text stampCountText;
-    public Image[] stampIcons; // Your 10 UI Image slots
-    public Sprite emptyStampSprite;  // Image shown when there is NO stamp
-    public Sprite earnedStampSprite; // Image shown when there IS a stamp
+    public Image[] stampIcons; 
+    public Sprite emptyStampSprite;  
+    public Sprite earnedStampSprite;
+
+    public GameObject discount50;
+    public GameObject discount100;
+
+    public GameObject deleteConfirmPanel;
+    public AuthorizationManager authorManager;
 
 
     private ListenerRegistration stampListener;
@@ -38,25 +44,94 @@ public class CustomerController : MonoBehaviour
                 string username = snapshot.GetValue<string>("username");
                 int stamps = (int)snapshot.GetValue<long>("stamps");
 
+                bool is50Redeemed = snapshot.ContainsField("discount50Redeemed") && snapshot.GetValue<bool>("discount50Redeemed");
+
                 welcomeText.text = $"Hello BeeTeaful, {username}!";
-                UpdateStampVisuals(stamps); // Now handles both the icons AND the text!
+                UpdateStampVisuals(stamps, is50Redeemed); 
             }
         });
+    }
+
+    
+    public void OnClickOpenDeletePopup()
+    {
+        if (deleteConfirmPanel != null)
+            deleteConfirmPanel.SetActive(true);
+
+    }
+
+    public void onClickCancelDelete()
+    {
+    if (deleteConfirmPanel !=null)
+            deleteConfirmPanel.SetActive(false);
+    }
+
+
+    public void OnClickConfirmDeleteAccount()
+    {
+        FirebaseUser user = FirebaseAuth.DefaultInstance.CurrentUser;
+        if (user == null) return;
+
+        stampCountText.text = "Deleting account";
+        if (deleteConfirmPanel !=null) deleteConfirmPanel.SetActive(false);
+
+        if(stampListener !=null)
+        {
+            stampListener.Stop();
+            stampListener = null;
+
+        }
+
+
+        string userId = user.UserId;
+        DocumentReference docRef = FirebaseFirestore.DefaultInstance.Collection("users").Document(userId);
+
+
+        docRef.DeleteAsync().ContinueWithOnMainThread(dbTask =>
+            {
+                if (!dbTask.IsCompletedSuccessfully)
+                {
+                    stampCountText.text = "Error deleting acc";
+                    return;
+
+
+                }
+
+                user.DeleteAsync().ContinueWithOnMainThread(authTask =>
+                {
+                    if (authTask.IsCompletedSuccessfully)
+                    {
+                        if (authorManager != null)
+
+                        {
+                            authorManager.OnLogoutClicked();
+                            authorManager.statusText.text = "Your account deleted";
+
+                        }
+
+                    }
+                    else
+
+                    {
+                        stampCountText.text = "for security lof out and log in";
+                    }
+                });
+            });
+
     }
 
 
     private void OnDisable()
     {
-        // Stop listening and restore normal screen brightness when logging out
         if (stampListener != null)
         {
             stampListener.Stop();
             stampListener = null;
         }
-        Screen.brightness = -1.0f; // -1 restores system auto-brightness on Android
+        Screen.brightness = -1.0f; 
     }
 
-    private void UpdateStampVisuals(int currentStamps)
+    private void UpdateStampVisuals(int currentStamps, bool is50Redeemed)
     {
         for (int i = 0; i < stampIcons.Length; i++)
         {
@@ -65,16 +140,36 @@ public class CustomerController : MonoBehaviour
             stampIcons[i].color = Color.white; // Keep full color so your artwork isn't tinted gray
         }
 
-        if (currentStamps >= stampIcons.Length)
+        bool show50 = (currentStamps >= 5) && !is50Redeemed;
+        if (discount50 != null) discount50.SetActive(show50);
+
+        bool show100 = (currentStamps >= 10);
+        if (discount100 != null) discount100.SetActive(show100);
+
+
+
+        if (show100)
         {
-            stampCountText.text = "FREE DRINK READY! Show staff to redeem.";
-            stampCountText.color = Color.green;
+            stampCountText.text = "You have free drink! Show this to the employee at the counter";
+
+        }
+        else if (show50)
+        {
+
+            stampCountText.text = $"{currentStamps}/10 stamps - 50% discount available";
+          
+
         }
         else
+
         {
-            stampCountText.text = $"{currentStamps} / {stampIcons.Length} Stamps";
-            stampCountText.color = Color.white;
+            stampCountText.text= $"{currentStamps}/10 stamps";
+
+
         }
+
+
+       
     }
 
 

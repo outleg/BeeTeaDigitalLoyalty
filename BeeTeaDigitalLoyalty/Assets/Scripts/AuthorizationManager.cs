@@ -24,6 +24,10 @@ public class AuthorizationManager : MonoBehaviour
     [Header("Auth Inputs & Feedback")]
     public TMP_InputField usernameInput;
     public TMP_InputField passwordInput;
+    public TMP_Dropdown genderDropdown;
+    public TMP_Dropdown dayDropdown;
+    public TMP_Dropdown monthDropdown;
+    public TMP_Dropdown yearDropdown;
     public TMP_Text statusText;
 
     private FirebaseAuth auth;
@@ -34,6 +38,7 @@ public class AuthorizationManager : MonoBehaviour
 
     private void Start()
     {
+        PopulateBirthdateDropdowns();
         ShowPanel(authPanel);
         statusText.text = "Connecting to server...";
         Screen.brightness = 1.0f;
@@ -61,17 +66,56 @@ public class AuthorizationManager : MonoBehaviour
         });
     }
 
-    // Hook this to your "Create Account" Button
+    
     public void OnRegisterClicked()
     {
         string username = usernameInput.text.Trim().ToLower();
         string password = passwordInput.text;
 
-        if (string.IsNullOrEmpty(username) || password.Length < 6)
+        if (string.IsNullOrEmpty(username) || password.Length < 4)
         {
-            statusText.text = "Please choose username and password that are minimum 6 characters each and try again.";
+            statusText.text = "Please choose username and password that are minimum 4 characters each and try again.";
             return;
         }
+
+        if (genderDropdown.value == 0)
+
+        {
+            statusText.text = "Please select your gender.";
+            return;
+
+        }
+
+        if (dayDropdown.value == 0 || monthDropdown.value == 0 || yearDropdown.value == 0)
+        {
+            statusText.text = "Please fill your bithdate";
+            return;
+        }
+
+        int dayInt = int.Parse(dayDropdown.options[dayDropdown.value].text);
+        int monthInt = monthDropdown.value;
+        int yearInt= int.Parse(yearDropdown.options[yearDropdown.value].text);  
+        
+        if (dayInt>System.DateTime.DaysInMonth(yearInt,monthInt))
+        {
+
+            statusText.text = "Please select a valid calendar date";
+                return;
+        }
+
+        System.DateTime birthDate = new System.DateTime(yearInt, monthInt, dayInt);
+        if (birthDate>System.DateTime.Today.AddYears(-16))
+        {
+            statusText.text = "You must be at least 16 y.o. to create an account";
+            return;
+        }
+
+
+        string selectedGender = genderDropdown.options[genderDropdown.value].text;
+        string day = dayDropdown.options[dayDropdown.value].text;
+        string month = monthDropdown.value.ToString("00");
+        string year = yearDropdown.options[yearDropdown.value].text;
+        string formattedBirthdate = $"{day}-{month}-{year}";
 
         statusText.text = "Creating account...";
         string formattedEmail = username + FakeEmailDomain;
@@ -85,34 +129,57 @@ public class AuthorizationManager : MonoBehaviour
             }
 
             FirebaseUser newUser = task.Result.User;
-            CreateUserDatabaseProfile(newUser.UserId, username);
+            CreateUserDatabaseProfile(newUser.UserId, username, formattedBirthdate, selectedGender);
         });
     }
 
-    private void CreateUserDatabaseProfile(string userId, string username)
+    private void PopulateBirthdateDropdowns()
+
     {
-        DocumentReference docRef = db.Collection("users").Document(userId);
-        Dictionary<string, object> userData = new Dictionary<string, object>
-        {
-            { "username", username },
-            { "role", "customer" }, // Everyone registers as a customer by default
-            { "stamps", 0 }
-        };
+        dayDropdown.ClearOptions();
+        List<string> days = new List<string> { "Day" };
+        for (int d = 1; d <= 31; d++) days.Add(d.ToString("00"));
+        dayDropdown.AddOptions(days);
 
-        docRef.SetAsync(userData).ContinueWithOnMainThread(task =>
-        {
-            if (task.IsCompletedSuccessfully)
-            {
-                statusText.text = "";
-                RouteUserByRole(userId);
-            }
-            else
-            {
-                Debug.LogError("Firestore Write Error: " + task.Exception?.GetBaseException().Message);
-                statusText.text = "Failed to save profile data.";
-            }
-        });
+        monthDropdown.ClearOptions();
+        List<string> months = new List<string> {
+            "Month", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12" };
+        monthDropdown.AddOptions(months);
+
+        yearDropdown.ClearOptions();
+        List<string> years = new List<string> { "Year" };
+        int currentYear = System.DateTime.Now.Year-16;
+        for (int y = currentYear; y >= 1930; y--) years.Add(y.ToString());
+        yearDropdown.AddOptions(years);
     }
+
+            private void CreateUserDatabaseProfile(string userId, string username, string birthdate, string gender)
+            {
+                DocumentReference docRef = db.Collection("users").Document(userId);
+                Dictionary<string, object> userData = new Dictionary<string, object>
+                {
+                    { "username", username },
+                    { "role", "customer" }, // Everyone registers as a customer by default
+                    { "stamps", 0 },
+                    { "discount50Redeemed", false },
+                    { "birthdate", birthdate },
+                    { "gender", gender }
+                };
+
+                docRef.SetAsync(userData).ContinueWithOnMainThread(task =>
+                {
+                    if (task.IsCompletedSuccessfully)
+                    {
+                        statusText.text = "";
+                        RouteUserByRole(userId);
+                    }
+                    else
+                    {
+                        Debug.LogError("Firestore Write Error: " + task.Exception?.GetBaseException().Message);
+                        statusText.text = "Failed to save profile data.";
+                    }
+                });
+            }
 
     // Hook this to your "Login" Button
     public void OnLoginClicked()
