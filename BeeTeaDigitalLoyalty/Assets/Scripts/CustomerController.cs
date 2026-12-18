@@ -25,6 +25,8 @@ public class CustomerController : MonoBehaviour
     public GameObject deleteConfirmPanel;
     public AuthorizationManager authorManager;
 
+    public GameObject birthday;
+
 
     private ListenerRegistration stampListener;
 
@@ -46,8 +48,12 @@ public class CustomerController : MonoBehaviour
 
                 bool is50Redeemed = snapshot.ContainsField("discount50Redeemed") && snapshot.GetValue<bool>("discount50Redeemed");
 
+                string birthdate = snapshot.ContainsField("birthdate") ? snapshot.GetValue<string>("birthdate") : "";
+                int lastBdayYear = snapshot.ContainsField("lastBirthdayReedemedYear") ? (int)snapshot.GetValue<long>("lastBirthdayRedeemedYear") : 0;
+                bool hasBirthdayReward = BirthdayDiscount.IsBirthdayActive(birthdate, lastBdayYear,out _);
+
                 welcomeText.text = $"Hello BeeTeaful, {username}!";
-                UpdateStampVisuals(stamps, is50Redeemed); 
+                UpdateStampVisuals(stamps, is50Redeemed, hasBirthdayReward); 
             }
         });
     }
@@ -131,7 +137,7 @@ public class CustomerController : MonoBehaviour
         Screen.brightness = -1.0f; 
     }
 
-    private void UpdateStampVisuals(int currentStamps, bool is50Redeemed)
+    private void UpdateStampVisuals(int currentStamps, bool is50Redeemed, bool hasBirthdayReward)
     {
         for (int i = 0; i < stampIcons.Length; i++)
         {
@@ -146,7 +152,7 @@ public class CustomerController : MonoBehaviour
         bool show100 = (currentStamps >= 10);
         if (discount100 != null) discount100.SetActive(show100);
 
-
+        if (birthday != null) birthday.SetActive(hasBirthdayReward);
 
         if (show100)
         {
@@ -160,10 +166,16 @@ public class CustomerController : MonoBehaviour
           
 
         }
+        else if (hasBirthdayReward)
+        {
+            stampCountText.text = $"{currentStamps}/10stamps - Birthday discount";
+
+        }
+
         else
 
         {
-            stampCountText.text= $"{currentStamps}/10 stamps";
+            stampCountText.text = $"{currentStamps}/10 stamps";
 
 
         }

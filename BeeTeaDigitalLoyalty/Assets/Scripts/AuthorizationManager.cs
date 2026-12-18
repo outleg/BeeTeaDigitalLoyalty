@@ -115,7 +115,7 @@ public class AuthorizationManager : MonoBehaviour
         string day = dayDropdown.options[dayDropdown.value].text;
         string month = monthDropdown.value.ToString("00");
         string year = yearDropdown.options[yearDropdown.value].text;
-        string formattedBirthdate = $"{day}-{month}-{year}";
+        string formattedBirthdate = $"{dayInt:00}-{monthInt:00}-{yearInt}";
 
         statusText.text = "Creating account...";
         string formattedEmail = username + FakeEmailDomain;

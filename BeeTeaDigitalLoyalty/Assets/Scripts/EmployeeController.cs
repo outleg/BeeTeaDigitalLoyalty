@@ -21,6 +21,7 @@ public class EmployeeController : MonoBehaviour
     public TMP_Text customerInfoText;
     public Button redeem50Button;
     public Button redeem100Button;
+    public Button redeemBirthdayButton;
 
     private WebCamTexture camTexture;
     private IBarcodeReader barcodeReader;
@@ -31,6 +32,10 @@ public class EmployeeController : MonoBehaviour
     private string scannedCustomerName;
     private int scannedCustomerStamps;
     public bool scanned50Redeemed;
+    private bool scannedHasBirthday;
+    private int scannedActiveBirthdayYear;
+    private string scannedCustomerBirthdate;
+    private string scannedCustomerGender;
     private FirebaseFirestore db;
 
     
@@ -135,15 +140,30 @@ public class EmployeeController : MonoBehaviour
                 Invoke(nameof(ResetScanner), 2f);
                 return;
             }
+            try
+            {
+                var doc = task.Result;
+                scannedCustomerId = customerId;
+                scannedCustomerName = task.Result.GetValue<string>("username");
+                scannedCustomerStamps = (int)task.Result.GetValue<long>("stamps");
+                scanned50Redeemed = task.Result.ContainsField("discount50Redeemed") && task.Result.GetValue<bool>("discount50Redeemed");
+                scannedCustomerGender = task.Result.ContainsField("gender") ? task.Result.GetValue<string>("gender") : "Not set";
+                scannedCustomerBirthdate = task.Result.ContainsField("birthdate") ? task.Result.GetValue<string>("birthdate") : "Not set";
 
-            scannedCustomerId = customerId;
-            scannedCustomerName = task.Result.GetValue<string>("username");
-            scannedCustomerStamps = (int)task.Result.GetValue<long>("stamps");
-            scanned50Redeemed = task.Result.ContainsField("discount50Redeemed") && task.Result.GetValue<bool>("discount50Redeemed");
+                string birthdate = task.Result.ContainsField("birthdate") ? task.Result.GetValue<string>("birthdate") : "";
+                int lastBdayYear = task.Result.ContainsField("lastBirthdayRedeemedYear") ? (int)task.Result.GetValue<long>("lastBirthdayRedeemedYear") : 0;
+                scannedHasBirthday = BirthdayDiscount.IsBirthdayActive(birthdate, lastBdayYear, out scannedActiveBirthdayYear);
 
-            RefreshPopupUI("Select an action:");
-            scannerStatusText.text = "";
-            actionPopupPanel.SetActive(true);
+                RefreshPopupUI("Select an action:");
+                scannerStatusText.text = "";
+                actionPopupPanel.SetActive(true);
+            }
+            catch (System.Exception ex)
+            {
+                Debug.LogError("Lookupcustomer error" + ex);
+                scannerStatusText.text = "Read error" + ex.Message;
+
+            }
         });
     }
 
@@ -154,12 +174,20 @@ public class EmployeeController : MonoBehaviour
 
         if (redeem50Button !=null) redeem50Button.interactable = canRedeem50;   
         if (redeem100Button != null) redeem100Button.interactable = canRedeem100;
+        if (redeemBirthdayButton != null) redeemBirthdayButton.interactable = scannedHasBirthday;
 
         string alerts = "";
         if (canRedeem100) alerts += "\n[100% discount available]";
-        else if (canRedeem50) alerts += "\n [50% discount available]";
+        if (canRedeem50) alerts += "\n [50% discount available]";
+        else if (scannedHasBirthday) alerts += "\n [Birthday discount available]";
 
-        customerInfoText.text = $"Customer: {scannedCustomerName}\nCurrent Stamps: {scannedCustomerStamps}{alerts}\n\n{feedbackMessage}";
+        customerInfoText.text =
+        $"Customer: {scannedCustomerName}\n" +
+        $"Current Stamps: {scannedCustomerStamps}{alerts}\n\n{feedbackMessage}\n" +
+        $"Birthdate: {scannedCustomerBirthdate}\n" +
+        $"Gender: {scannedCustomerGender}\n";
+                
+
     }
 
     // Hook to "+1 Stamp" (amount = 1) and "+2 Stamps" (amount = 2) buttons
@@ -223,6 +251,8 @@ public class EmployeeController : MonoBehaviour
     {
         scannedCustomerId = null;
         scannedCustomerName = null;
+        scannedCustomerBirthdate = null;
+        scannedCustomerGender = null;
         scannedCustomerStamps = 0;
         actionPopupPanel.SetActive(false);
         scannerStatusText.text = "Ready! Scan customer QR code.";
@@ -266,4 +296,34 @@ public class EmployeeController : MonoBehaviour
         });
 
     }
+
+
+    public void RedeemBirthdayDiscount()
+    {
+        if (string.IsNullOrEmpty(scannedCustomerId) || !scannedHasBirthday) return;
+        RefreshPopupUI("redeeming birthday discount");
+
+        DocumentReference docRef = db.Collection("users").Document(scannedCustomerId);
+        docRef.UpdateAsync("lastBirthdayRedemeedYear", scannedActiveBirthdayYear).ContinueWithOnMainThread(task =>
+        {
+            if (task.IsCompletedSuccessfully)
+
+            {
+                scannedHasBirthday = false;
+                RefreshPopupUI("birthday discount redeemed");
+
+
+            }
+
+            else
+            {
+                RefreshPopupUI("Error");
+
+            }
+        });
+
+    
+    
+    }
+
 }
