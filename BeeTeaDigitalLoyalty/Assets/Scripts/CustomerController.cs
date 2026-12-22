@@ -134,7 +134,7 @@ public class CustomerController : MonoBehaviour
             stampListener.Stop();
             stampListener = null;
         }
-        Screen.brightness = -1.0f; 
+       
     }
 
     private void UpdateStampVisuals(int currentStamps, bool is50Redeemed, bool hasBirthdayReward)
@@ -156,7 +156,7 @@ public class CustomerController : MonoBehaviour
 
         if (show100)
         {
-            stampCountText.text = "You have free drink! Show this to the employee at the counter";
+            stampCountText.text = "You have free drink! \n Show this to the employee at the counter!";
 
         }
         else if (show50)

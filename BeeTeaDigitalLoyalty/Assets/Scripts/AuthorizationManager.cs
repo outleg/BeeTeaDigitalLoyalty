@@ -161,6 +161,7 @@ public class AuthorizationManager : MonoBehaviour
                     { "username", username },
                     { "role", "customer" }, // Everyone registers as a customer by default
                     { "stamps", 0 },
+                    {"spinsAvailable",0 },
                     { "discount50Redeemed", false },
                     { "birthdate", birthdate },
                     { "gender", gender }
@@ -247,5 +248,14 @@ public class AuthorizationManager : MonoBehaviour
         authPanel.SetActive(activePanel == authPanel);
         customerPanel.SetActive(activePanel == customerPanel);
         employeePanel.SetActive(activePanel == employeePanel);
+
+        if (activePanel==authPanel||activePanel==customerPanel)
+
+        {
+            Screen.brightness = 1.0f;
+
+        }
     }
+
+   
 }

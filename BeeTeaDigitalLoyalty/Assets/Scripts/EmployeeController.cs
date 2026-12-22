@@ -7,6 +7,7 @@ using TMPro;
 using ZXing;
 using Firebase.Firestore;
 using Firebase.Extensions;
+using Unity.Notifications.iOS;
 
 
 public class EmployeeController : MonoBehaviour
@@ -22,6 +23,8 @@ public class EmployeeController : MonoBehaviour
     public Button redeem50Button;
     public Button redeem100Button;
     public Button redeemBirthdayButton;
+    public Button redeemWheel30Button;
+    public Button redeemWheel50Button;
 
     private WebCamTexture camTexture;
     private IBarcodeReader barcodeReader;
@@ -33,12 +36,14 @@ public class EmployeeController : MonoBehaviour
     private int scannedCustomerStamps;
     public bool scanned50Redeemed;
     private bool scannedHasBirthday;
+    private bool scannedWheel30;
+    private bool scannedWheel50;
     private int scannedActiveBirthdayYear;
     private string scannedCustomerBirthdate;
     private string scannedCustomerGender;
     private FirebaseFirestore db;
 
-    
+
 
     private void OnEnable()
     {
@@ -48,7 +53,7 @@ public class EmployeeController : MonoBehaviour
         scannerStatusText.text = "Starting camera...";
 
         StartCoroutine(InitializeCameraRoutine());
-        Screen.brightness = 1.0f;
+        Screen.brightness = 0.7f;
     }
 
     private void OnDisable()
@@ -149,6 +154,8 @@ public class EmployeeController : MonoBehaviour
                 scanned50Redeemed = task.Result.ContainsField("discount50Redeemed") && task.Result.GetValue<bool>("discount50Redeemed");
                 scannedCustomerGender = task.Result.ContainsField("gender") ? task.Result.GetValue<string>("gender") : "Not set";
                 scannedCustomerBirthdate = task.Result.ContainsField("birthdate") ? task.Result.GetValue<string>("birthdate") : "Not set";
+                scannedWheel30 = doc.ContainsField("wheelDiscount30") && doc.GetValue<bool>("wheelDiscount30");
+                scannedWheel50 = doc.ContainsField("wheelDiscount50") && doc.GetValue<bool>("wheelDiscount50");
 
                 string birthdate = task.Result.ContainsField("birthdate") ? task.Result.GetValue<string>("birthdate") : "";
                 int lastBdayYear = task.Result.ContainsField("lastBirthdayRedeemedYear") ? (int)task.Result.GetValue<long>("lastBirthdayRedeemedYear") : 0;
@@ -172,13 +179,19 @@ public class EmployeeController : MonoBehaviour
         bool canRedeem50 = (scannedCustomerStamps >= 5) && !scanned50Redeemed;
         bool canRedeem100 = (scannedCustomerStamps >= 10);
 
-        if (redeem50Button !=null) redeem50Button.interactable = canRedeem50;   
+        if (redeem50Button != null) redeem50Button.interactable = canRedeem50;
         if (redeem100Button != null) redeem100Button.interactable = canRedeem100;
         if (redeemBirthdayButton != null) redeemBirthdayButton.interactable = scannedHasBirthday;
+        if (redeemWheel30Button != null) redeemWheel30Button.interactable = scannedWheel30;
+        if (redeemWheel50Button != null) redeemWheel50Button.interactable = scannedWheel50;
+
 
         string alerts = "";
         if (canRedeem100) alerts += "\n[100% discount available]";
         if (canRedeem50) alerts += "\n [50% discount available]";
+        if (scannedWheel30) alerts += "\n [wheel 30 available]";
+        if (scannedWheel50) alerts += "\n [wheel 50 available]";
+
         else if (scannedHasBirthday) alerts += "\n [Birthday discount available]";
 
         customerInfoText.text =
@@ -186,7 +199,7 @@ public class EmployeeController : MonoBehaviour
         $"Current Stamps: {scannedCustomerStamps}{alerts}\n\n{feedbackMessage}\n" +
         $"Birthdate: {scannedCustomerBirthdate}\n" +
         $"Gender: {scannedCustomerGender}\n";
-                
+
 
     }
 
@@ -198,12 +211,19 @@ public class EmployeeController : MonoBehaviour
         RefreshPopupUI($"Adding +{amount} stamp(s)...");
 
         DocumentReference docRef = db.Collection("users").Document(scannedCustomerId);
-        docRef.UpdateAsync("stamps", FieldValue.Increment(amount)).ContinueWithOnMainThread(task =>
+        Dictionary<string, object> updates = new Dictionary<string, object>
+        {
+            { "stamps",FieldValue.Increment(amount) },
+            { "spinsAvailable",FieldValue.Increment(amount)}
+
+        };
+
+        docRef.UpdateAsync(updates).ContinueWithOnMainThread(task =>
         {
             if (task.IsCompletedSuccessfully)
             {
                 scannedCustomerStamps += amount;
-                RefreshPopupUI($"Added +{amount} stamp(s)!");
+                RefreshPopupUI($"Added +{amount} stamp(s) and {amount} wheel spins");
             }
             else
             {
@@ -213,7 +233,7 @@ public class EmployeeController : MonoBehaviour
         });
     }
 
-    
+
     public void Redeem100dis()
     {
         if (string.IsNullOrEmpty(scannedCustomerId)) return;
@@ -221,15 +241,15 @@ public class EmployeeController : MonoBehaviour
         RefreshPopupUI("Redemeeding all stamps");
 
         DocumentReference docRef = db.Collection("users").Document(scannedCustomerId);
-        Dictionary <string,object> updates = new Dictionary<string,object>
+        Dictionary<string, object> updates = new Dictionary<string, object>
         {
             { "stamps",0},
             { "discount50Redeemed", false}
 
         };
 
-        
-        
+
+
         docRef.UpdateAsync(updates).ContinueWithOnMainThread(task =>
         {
             if (task.IsCompletedSuccessfully)
@@ -242,7 +262,7 @@ public class EmployeeController : MonoBehaviour
             {
                 RefreshPopupUI("Error resetting stamps. Try again.");
             }
-            
+
         });
     }
 
@@ -322,8 +342,53 @@ public class EmployeeController : MonoBehaviour
             }
         });
 
-    
-    
+
+
     }
 
+    public void RedeemWheel30()
+
+    {
+        if (string.IsNullOrEmpty(scannedCustomerId) || !scannedWheel30) return;
+        RefreshPopupUI("redeeming 30");
+
+        DocumentReference docRef = db.Collection("users").Document(scannedCustomerId);
+        docRef.UpdateAsync("wheelDiscount30", false).ContinueWithOnMainThread(task =>
+        {
+
+            if (task.IsCompletedSuccessfully)
+            {
+                scannedWheel30 = false;
+                RefreshPopupUI("wheel30 redeemed");
+            }
+            else
+            {
+                RefreshPopupUI("Error");
+            }
+        });
+
+    }
+    public void RedeemWheel50()
+
+    {
+        if (string.IsNullOrEmpty(scannedCustomerId) || !scannedWheel50) return;
+        RefreshPopupUI("redeeming 50");
+
+        DocumentReference docRef = db.Collection("users").Document(scannedCustomerId);
+        docRef.UpdateAsync("wheelDiscount50", false).ContinueWithOnMainThread(task =>
+        {
+
+            if (task.IsCompletedSuccessfully)
+            {
+                scannedWheel50 = false;
+                RefreshPopupUI("wheel50 redeemed");
+            }
+            else
+            {
+                RefreshPopupUI("Error");
+            }
+        });
+
+    }
 }
+
