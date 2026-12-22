@@ -7,7 +7,7 @@ using TMPro;
 using ZXing;
 using Firebase.Firestore;
 using Firebase.Extensions;
-using Unity.Notifications.iOS;
+
 
 
 public class EmployeeController : MonoBehaviour
@@ -150,10 +150,13 @@ public class EmployeeController : MonoBehaviour
                 var doc = task.Result;
                 scannedCustomerId = customerId;
                 scannedCustomerName = task.Result.GetValue<string>("username");
-                scannedCustomerStamps = (int)task.Result.GetValue<long>("stamps");
-                scanned50Redeemed = task.Result.ContainsField("discount50Redeemed") && task.Result.GetValue<bool>("discount50Redeemed");
                 scannedCustomerGender = task.Result.ContainsField("gender") ? task.Result.GetValue<string>("gender") : "Not set";
                 scannedCustomerBirthdate = task.Result.ContainsField("birthdate") ? task.Result.GetValue<string>("birthdate") : "Not set";
+
+                scannedCustomerStamps = (int)task.Result.GetValue<long>("stamps");
+                scanned50Redeemed = task.Result.ContainsField("discount50Redeemed") && task.Result.GetValue<bool>("discount50Redeemed");
+                
+                
                 scannedWheel30 = doc.ContainsField("wheelDiscount30") && doc.GetValue<bool>("wheelDiscount30");
                 scannedWheel50 = doc.ContainsField("wheelDiscount50") && doc.GetValue<bool>("wheelDiscount50");
 
@@ -196,9 +199,9 @@ public class EmployeeController : MonoBehaviour
 
         customerInfoText.text =
         $"Customer: {scannedCustomerName}\n" +
-        $"Current Stamps: {scannedCustomerStamps}{alerts}\n\n{feedbackMessage}\n" +
+        $"Gender: {scannedCustomerGender}\n" +
         $"Birthdate: {scannedCustomerBirthdate}\n" +
-        $"Gender: {scannedCustomerGender}\n";
+        $"Current Stamps: {scannedCustomerStamps}{alerts}\n\n{feedbackMessage}\n";
 
 
     }
