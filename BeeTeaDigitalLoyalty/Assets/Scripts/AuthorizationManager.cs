@@ -24,6 +24,7 @@ public class AuthorizationManager : MonoBehaviour
     [Header("Auth Inputs & Feedback")]
     public TMP_InputField usernameInput;
     public TMP_InputField passwordInput;
+    public TMP_InputField passwordcheckInput;
     public TMP_Dropdown genderDropdown;
     public TMP_Dropdown dayDropdown;
     public TMP_Dropdown monthDropdown;
@@ -72,6 +73,8 @@ public class AuthorizationManager : MonoBehaviour
         string username = usernameInput.text.Trim().ToLower();
         string password = passwordInput.text;
 
+        string checkpassword = passwordcheckInput.text != null ? passwordcheckInput.text : ""; 
+
         if (string.IsNullOrEmpty(username) || password.Length < 4)
         {
             statusText.text = "Please choose username and password that are minimum 4 characters each and try again.";
@@ -84,6 +87,12 @@ public class AuthorizationManager : MonoBehaviour
             statusText.text = "Please select your gender.";
             return;
 
+        }
+
+        if( password!= checkpassword)
+        {
+            statusText.text = "Passwords do not match";
+            return; 
         }
 
         if (dayDropdown.value == 0 || monthDropdown.value == 0 || yearDropdown.value == 0)
@@ -239,6 +248,7 @@ public class AuthorizationManager : MonoBehaviour
         auth.SignOut();
         usernameInput.text = "";
         passwordInput.text = "";
+        passwordcheckInput.text = "";
         statusText.text = "";
         ShowPanel(authPanel);
     }
